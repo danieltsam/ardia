@@ -79,6 +79,7 @@ static NSEvent *Press(NSString *key, unsigned short code, NSEventModifierFlags m
 static NSTextView *Fill(NSWindow *window, bool text) {
   window.releasedWhenClosed = NO;
   NSTextField *field = [NSTextField textFieldWithString:@"some words"];
+  field.usesSingleLineMode = YES;
   field.frame = NSMakeRect(20, 20, 200, 24);
   [window.contentView addSubview:field];
   if (!text) {
