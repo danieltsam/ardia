@@ -1,5 +1,5 @@
 use ardia_state::TabId;
-use ardia_state::actions::Action;
+use ardia_state::actions::{Action, PageUpdate};
 use ardia_state::model::TabPin;
 use ardia_state::settings::SettingsPatch;
 use serde_json::json;
@@ -108,4 +108,122 @@ fn after_the_last_tab_moves_the_whole_selection_to_the_end_in_order() {
     assert_eq!(answer["ok"], true, "{answer}");
     assert_eq!(answer["applied"], 1, "{answer}");
     assert!(h.state().windows[&window].tab_ids.ends_with(&[last, b, a]));
+}
+
+#[test]
+fn a_pin_the_command_moves_into_a_folder_keeps_its_own_address() {
+    const HOME: &str = "https://docs.example/";
+    const AWAY: &str = "https://docs.example/chapter-2";
+    let mut lost = Vec::new();
+    let cases = ["row", "tile", "folder", "nested"]
+        .into_iter()
+        .flat_map(|from| {
+            ["tab.move", "group.create", "group.create inside"]
+                .into_iter()
+                .flat_map(move |op| [false, true].map(|elsewhere| (from, op, elsewhere)))
+        });
+    for (from, op, elsewhere) in cases {
+        if from == "tile" && (op != "tab.move" || elsewhere) {
+            continue;
+        }
+        let h = harness();
+        let window = h.window();
+        let page = h.open(&window, HOME);
+        let mate = h.open(&window, "https://mate.example/");
+        let profile = if elsewhere {
+            h.act(Action::CreateProfile {
+                name: "Work".into(),
+                color: None,
+                icon: None,
+            })
+            .profile
+            .expect("a profile")
+        } else {
+            h.profile()
+        };
+        let opened = h
+            .app
+            .answer_control(
+                "apply",
+                &json!({ "ops": [{
+                    "op": "open",
+                    "urls": ["https://other.example/"],
+                    "window": window.as_str(),
+                    "profile": profile.as_str(),
+                }] }),
+            )
+            .expect("apply answers");
+        h.pump();
+        assert_eq!(opened["ok"], true, "{opened}");
+        let other = TabId::new(opened["results"][0]["tabs"][0].as_str().expect("a tab"));
+        let folder = |tabs| {
+            h.act(Action::GroupTabs {
+                tabs,
+                name: String::new(),
+                pinned: true,
+            })
+            .group
+            .expect("a folder")
+        };
+        let group = folder(vec![other]);
+        match from {
+            "row" | "tile" => {
+                h.act(Action::SetPin {
+                    tab: page.clone(),
+                    pin: Some(if from == "row" {
+                        TabPin::Row
+                    } else {
+                        TabPin::TILE
+                    }),
+                });
+            }
+            _ => {
+                folder(vec![page.clone(), mate]);
+                if from == "nested" {
+                    folder(vec![page.clone()]);
+                }
+            }
+        }
+        h.act(Action::UpdatePage {
+            tab: page.clone(),
+            update: PageUpdate {
+                url: Some(AWAY.into()),
+                ..PageUpdate::default()
+            },
+        });
+        assert_eq!(h.state().tabs[&page].pinned_url.as_deref(), Some(HOME));
+        let tabs = json!([page.as_str()]);
+        let step = match op {
+            "tab.move" => json!({"op": "tab.move", "tabs": tabs, "group": group.as_str()}),
+            "group.create" => json!({
+                "op": "group.create",
+                "tabs": tabs,
+                "pinned": true,
+                "profile": profile.as_str(),
+            }),
+            _ => json!({"op": "group.create", "tabs": tabs, "parent": group.as_str()}),
+        };
+        let answer = h
+            .app
+            .answer_control("apply", &json!({ "ops": [step] }))
+            .expect("apply answers");
+        h.pump();
+        assert_eq!(answer["ok"], true, "{from} {op}: {answer}");
+        let state = h.state();
+        let page = TabId::new(answer["results"][0]["tabs"][0].as_str().expect("a tab"));
+        assert_eq!(state.tabs[&page].profile_id, profile, "{from} {op}");
+        let home = state.group_of(page.as_str()).expect("in a folder");
+        assert!(home.pinned, "{from} {op}");
+        if op == "group.create" {
+            assert!(home.parent_id.is_none(), "{from} {op}");
+            assert_eq!(home.tab_ids, std::slice::from_ref(&page), "{from} {op}");
+        }
+        if state.tabs[&page].pinned_url.as_deref() != Some(HOME) {
+            lost.push(format!(
+                "{from} {op} {elsewhere}: {:?}",
+                state.tabs[&page].pinned_url
+            ));
+        }
+    }
+    assert!(lost.is_empty(), "{lost:#?}");
 }
