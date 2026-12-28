@@ -71,6 +71,10 @@ and all windows get a sleeping copy as usual. Only then does the open tab take t
 A returning pin takes no tab in a split view, in any window. The split remembers what the tab was when the split was made. Ending
 it would make the tab an ordinary one again, and the pin would be gone. The pin gets a new tab, and the open one stays beside it.
 
+A pin in a folder has two records: the page it shows (`pin:t:`) and its own address (`pgh:`). A removal deletes both. If the pin
+comes back from a computer that was offline, that computer sends the address again in the same sync, although it hasn't changed.
+Otherwise the others would use the page the pin shows as its address and send that to everybody (#18558).
+
 What stays:
 
 - A tab at the pin's page after a redirect, with a `#part`, or with `www.` or `http` is there beside the pin.
