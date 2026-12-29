@@ -1,0 +1,43 @@
+diff --git a/crates/ardia-state/src/actions/placement.rs b/crates/ardia-state/src/actions/placement.rs
+index 1df2deebe63..2991c5cf48b 100644
+--- a/crates/ardia-state/src/actions/placement.rs
++++ b/crates/ardia-state/src/actions/placement.rs
+@@ -253,7 +253,12 @@ impl Tx<'_> {
+                 continue;
+             }
+             if tab.pin.is_some() {
+-                let _ = self.set_pin(id, None);
++                match &group {
++                    Some(group) => self.unpin_into(group, std::slice::from_ref(id)),
++                    None => {
++                        let _ = self.set_pin(id, None);
++                    }
++                }
+             }
+             if self.s.group_of(id.as_str()).map(|g| g.id.clone()) != group {
+                 let mut next = groups::leave_groups(&self.s.groups, &HashSet::from([id.clone()]));
+diff --git a/crates/ardia-state/src/actions/profile_moves.rs b/crates/ardia-state/src/actions/profile_moves.rs
+index e5be0d94db2..45592b4f1b6 100644
+--- a/crates/ardia-state/src/actions/profile_moves.rs
++++ b/crates/ardia-state/src/actions/profile_moves.rs
+@@ -461,14 +461,17 @@ impl Tx<'_> {
+                     }
+                 }
+                 ProfileLane::List(group) => {
+-                    if tab.pin.is_some() {
+-                        self.set_pin(id, None)?;
+-                    }
+                     let joins = group
+                         .as_ref()
+                         .and_then(|g| self.s.groups.get(g))
+                         .filter(|g| &g.profile_id == profile && g.window_id == tab.window_id)
+                         .map(|g| g.id.clone());
++                    if tab.pin.is_some() {
++                        match &joins {
++                            Some(group) => self.unpin_into(group, std::slice::from_ref(id)),
++                            None => self.set_pin(id, None)?,
++                        }
++                    }
+                     if self.s.group_of(id.as_str()).map(|g| g.id.clone()) != joins {
+                         let left =
+                             groups::leave_groups(&self.s.groups, &HashSet::from([id.clone()]));

@@ -6747,32 +6747,32 @@ pub(crate) fn drop_tab_actions(
     match &target_group {
         Some(group) if Some(group) != current_group.as_ref() => {
             let joins_pinned = state.groups.get(group).is_some_and(|g| g.pinned);
-            let leaves_folder = state
-                .group_of(tab.as_str())
-                .is_some_and(|g| g.pinned && g.parent_id.is_none());
-            if leaves_folder && joins_pinned {
-                dispatch(Action::PinTabs {
-                    tabs: vec![tab.clone()],
-                    pin: Some(ardia_state::model::TabPin::Row),
+            if joins_pinned && current_group.is_some() {
+                dispatch(Action::MoveIntoFolder {
+                    tab: tab.clone(),
+                    group: group.clone(),
+                    before: before.clone(),
                 });
-            } else if current_group.is_some() {
-                dispatch(Action::RemoveFromGroups {
+            } else {
+                if current_group.is_some() {
+                    dispatch(Action::RemoveFromGroups {
+                        tabs: vec![tab.clone()],
+                    });
+                }
+                if moving.pin.is_some() && !joins_pinned {
+                    dispatch(Action::PinTabs {
+                        tabs: vec![tab.clone()],
+                        pin: None,
+                    });
+                }
+                if before.as_ref().is_some_and(|b| *b != tab) {
+                    move_to_before(dispatch);
+                }
+                dispatch(Action::DropIntoGroup {
+                    group: group.clone(),
                     tabs: vec![tab.clone()],
                 });
             }
-            if moving.pin.is_some() && !joins_pinned {
-                dispatch(Action::PinTabs {
-                    tabs: vec![tab.clone()],
-                    pin: None,
-                });
-            }
-            if before.as_ref().is_some_and(|b| *b != tab) {
-                move_to_before(dispatch);
-            }
-            dispatch(Action::DropIntoGroup {
-                group: group.clone(),
-                tabs: vec![tab.clone()],
-            });
         }
         None if current_group.is_some() && pin != Some(true) => {
             let mut left = 0;

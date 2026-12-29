@@ -506,7 +506,9 @@ fn apply(replay: &mut Replay, window: &WindowId, messages: Vec<Msg>) -> Vec<Stri
                         pin,
                     },
                     &mut |action| {
-                        let _ = store.dispatch_at(action, now);
+                        if let Err(e) = store.dispatch_at(action, now) {
+                            refused.push(format!("error:{e}"));
+                        }
                     },
                     &|| store.snapshot(),
                 );
@@ -683,14 +685,17 @@ const FOLDERS_OF_PINS: &str = r#"[
     {"op":"newTab","w":"w0","bg":true,"opener":null,"url":"https://n8.test/"},
     {"op":"newTab","w":"w0","bg":true,"opener":null,"url":"https://n9.test/"},
     {"op":"newTab","w":"w0","bg":true,"opener":null,"url":"https://n10.test/"},
+    {"op":"newTab","w":"w0","bg":true,"opener":null,"url":"https://n11.test/"},
+    {"op":"newTab","w":"w0","bg":true,"opener":null,"url":"https://n12.test/"},
     {"op":"pin","t":"t1","as":"tile"},
     {"op":"pin","t":"t2","as":"tile"},
     {"op":"pin","t":"t3","as":"row"},
-    {"op":"group","ts":["t4","t5","t6"],"pinned":true},
+    {"op":"group","ts":["t4","t5","t6","t11","t12"],"pinned":true},
     {"op":"groupInside","g":"g0","ts":["t6"]},
     {"op":"group","ts":["t7","t8","t9"],"pinned":true},
     {"op":"groupInside","g":"g2","ts":["t9"]},
-    {"op":"group","ts":["t10"],"pinned":false}
+    {"op":"group","ts":["t10"],"pinned":false},
+    {"op":"split","ts":["t11","t12"]}
 ]"#;
 
 #[test]
@@ -729,7 +734,14 @@ fn every_drop_that_keeps_a_page_pinned_keeps_its_own_address() {
                 if !reachable(&source, &target, &drag) {
                     continue;
                 }
-                apply(&mut replay, &window, ctx.messages(&tab, &drag));
+                let refused = apply(&mut replay, &window, ctx.messages(&tab, &drag));
+                let failed: Vec<_> = refused.iter().filter(|r| *r != "toast").collect();
+                assert!(
+                    failed.is_empty(),
+                    "{} on {}: {failed:?}",
+                    source_json(&source, &replay, &before),
+                    target.abstract_
+                );
                 let after = replay.store().snapshot();
                 for (id, was) in before.tabs.iter() {
                     let id = id.as_str();
