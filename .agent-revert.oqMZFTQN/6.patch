@@ -1,0 +1,13 @@
+diff --git a/crates/ardia-app/src/translate/requests.rs b/crates/ardia-app/src/translate/requests.rs
+index 2f6fd16eafb0041cad023b5f7fecc5ff9d9c7c6d..aad89bbb7b974fb925b2ae6ad934ebe12a852120 100644
+--- a/crates/ardia-app/src/translate/requests.rs
++++ b/crates/ardia-app/src/translate/requests.rs
+@@ -46,7 +46,7 @@ impl AppCoordinator {
+                 return true;
+             }
+             let excluded = excluded(&update.state, tab);
+-            let newly = excluded && !asked.on_excluded_site;
++            let newly = excluded;
+             asked.on_excluded_site = excluded;
+             !newly
+         });

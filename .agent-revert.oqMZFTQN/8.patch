@@ -1,0 +1,13 @@
+diff --git a/crates/ardia-app/src/translate/requests.rs b/crates/ardia-app/src/translate/requests.rs
+index 2f6fd16eafb0041cad023b5f7fecc5ff9d9c7c6d..b703f426ea53d3bed2166101696370fb8be63d60 100644
+--- a/crates/ardia-app/src/translate/requests.rs
++++ b/crates/ardia-app/src/translate/requests.rs
+@@ -35,7 +35,7 @@ impl AppCoordinator {
+     pub(super) fn still_asked(&self, tab: &TabId, request: u64) -> bool {
+         let asked = self.bridge.lock().translate.waiting.get(tab).copied();
+         asked.is_some_and(|asked| {
+-            asked.request == request && (asked.on_excluded_site || !self.tab_never_translated(tab))
++            asked.request > 0 && request > 0 && (asked.on_excluded_site || !self.tab_never_translated(tab))
+         })
+     }
+ 

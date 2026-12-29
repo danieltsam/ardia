@@ -1,0 +1,9 @@
+the automatic start forgets the language, as on main
+a settings change reaches no request, as on main
+a settings change reaches the requests one step late
+an exclusion counts only once it has arrived
+an exclusion that arrives late ends a newer request
+an exclusion also ends what was asked on an excluded site
+a site allowed and excluded again keeps the request
+any request counts as the newest
+a wait that resumes counts as a new request

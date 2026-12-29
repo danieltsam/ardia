@@ -25,7 +25,7 @@ use ardia_ui::UiHost as _;
 use drain::{DrainPort, DrainStage, PageBatch, Passage, Translated};
 use native::{Answered, LANGUAGES_NOT_READY, LanguageStatus, Problem, Translator};
 use page::{OTHER_FRAME, PageOp, page_answer, translator_call};
-use requests::Asked;
+use requests::{Asked, excluded};
 
 pub const FOLLOW_MS: u64 = 600;
 pub const DOCUMENT_POLL_MS: u64 = 250;
@@ -891,10 +891,7 @@ impl AppCoordinator {
     }
 
     pub(crate) fn tab_never_translated(&self, tab: &TabId) -> bool {
-        let state = self.store.snapshot();
-        state
-            .tab(tab.as_str())
-            .is_some_and(|t| never_translated(&state.settings, &t.profile_id, &t.url))
+        excluded(&self.store.snapshot(), tab)
     }
 
     pub(crate) fn translate_view_for(&self, tab: &TabId) -> TranslateView {
@@ -978,17 +975,18 @@ impl AppCoordinator {
         target: Option<String>,
         origin: TranslateOrigin,
     ) {
-        self.translate_page_from(tab, None, target, origin);
+        let request = self.ask_to_translate(&tab);
+        self.translate_page_from(tab, request, None, target, origin);
     }
 
     fn translate_page_from(
         self: &Arc<Self>,
         tab: TabId,
+        request: u64,
         last_known: Option<String>,
         target: Option<String>,
         origin: TranslateOrigin,
     ) {
-        let request = self.ask_to_translate(&tab);
         let me = Arc::clone(self);
         self.spawn(async move {
             let target = target.unwrap_or_else(|| me.default_target());
@@ -1177,7 +1175,7 @@ impl AppCoordinator {
                     .upgrade()
                     .filter(|app| app.still_asked(&tab, request) && clock.now() < until)
                 {
-                    app.translate_page_from(tab, Some(source), Some(target), origin);
+                    app.translate_page_from(tab, request, Some(source), Some(target), origin);
                 }
                 return;
             }

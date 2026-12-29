@@ -1,0 +1,13 @@
+diff --git a/crates/ardia-app/src/coordinator/pump.rs b/crates/ardia-app/src/coordinator/pump.rs
+index 47c5a2f588e0a1af16598fac955732336bb0d2a8..4f21bed4a2caf9831e3199d9bb78a06487cb5002 100644
+--- a/crates/ardia-app/src/coordinator/pump.rs
++++ b/crates/ardia-app/src/coordinator/pump.rs
+@@ -293,7 +293,7 @@ impl AppCoordinator {
+             self.note_cli_active_tab_update(topics, update.revision);
+         }
+         if topics.intersects(Topics::SETTINGS) {
+-            self.end_requests_on_newly_excluded_sites(update);
++            let _ = Self::end_requests_on_newly_excluded_sites;
+             self.post(|coordinator| coordinator.sync_control_server());
+             let everywhere = update.state.settings.block_autoplay_everywhere;
+             self.post(move |coordinator| {

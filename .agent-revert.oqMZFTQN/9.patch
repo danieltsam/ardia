@@ -1,0 +1,12 @@
+diff --git a/crates/ardia-app/src/translate/mod.rs b/crates/ardia-app/src/translate/mod.rs
+index d9b427dfc12d08279b8a8f038526b68688284f25..47de1cd88ec1c97497a5806539146e66c8602363 100644
+--- a/crates/ardia-app/src/translate/mod.rs
++++ b/crates/ardia-app/src/translate/mod.rs
+@@ -1175,6 +1175,7 @@ impl AppCoordinator {
+                     .upgrade()
+                     .filter(|app| app.still_asked(&tab, request) && clock.now() < until)
+                 {
++                    let request = app.ask_to_translate(&tab);
+                     app.translate_page_from(tab, request, Some(source), Some(target), origin);
+                 }
+                 return;

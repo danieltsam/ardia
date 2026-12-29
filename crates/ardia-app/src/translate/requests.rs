@@ -1,4 +1,4 @@
-use ardia_state::{TabId, Update};
+use ardia_state::{BrowserState, TabId, Update};
 
 use super::never_translated;
 use crate::coordinator::AppCoordinator;
@@ -10,10 +10,16 @@ pub(super) struct Asked {
     on_excluded_site: bool,
 }
 
+pub(super) fn excluded(state: &BrowserState, tab: &TabId) -> bool {
+    state
+        .tab(tab.as_str())
+        .is_some_and(|t| never_translated(&state.settings, &t.profile_id, &t.url))
+}
+
 impl AppCoordinator {
     pub(super) fn ask_to_translate(&self, tab: &TabId) -> u64 {
-        let revision = self.store.revision();
-        let on_excluded_site = self.tab_never_translated(tab);
+        let (revision, state) = self.store.current();
+        let on_excluded_site = excluded(&state, tab);
         let book = &mut self.bridge.lock().translate;
         book.generations += 1;
         let request = book.generations;
@@ -39,10 +45,7 @@ impl AppCoordinator {
             if update.revision <= asked.revision {
                 return true;
             }
-            let state = &update.state;
-            let excluded = state
-                .tab(tab.as_str())
-                .is_some_and(|t| never_translated(&state.settings, &t.profile_id, &t.url));
+            let excluded = excluded(&update.state, tab);
             let newly = excluded && !asked.on_excluded_site;
             asked.on_excluded_site = excluded;
             !newly

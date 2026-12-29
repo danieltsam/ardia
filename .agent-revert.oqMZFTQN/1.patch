@@ -1,0 +1,13 @@
+diff --git a/crates/ardia-app/src/translate/mod.rs b/crates/ardia-app/src/translate/mod.rs
+index d9b427dfc12d08279b8a8f038526b68688284f25..b687b3dc1986c1f533c2b6689862a267110684d3 100644
+--- a/crates/ardia-app/src/translate/mod.rs
++++ b/crates/ardia-app/src/translate/mod.rs
+@@ -1017,7 +1017,7 @@ impl AppCoordinator {
+             .await
+             .and_then(|page| page.language)
+             .or(known)
+-            .or(last_known);
++            .or(last_known.filter(|_| false));
+         if !self.still_asked(tab, request) {
+             return;
+         }

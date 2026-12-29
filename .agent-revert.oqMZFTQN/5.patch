@@ -1,0 +1,13 @@
+diff --git a/crates/ardia-app/src/translate/requests.rs b/crates/ardia-app/src/translate/requests.rs
+index 2f6fd16eafb0041cad023b5f7fecc5ff9d9c7c6d..8cd2256a689057ac0b81b3c584f87ab5f3484f43 100644
+--- a/crates/ardia-app/src/translate/requests.rs
++++ b/crates/ardia-app/src/translate/requests.rs
+@@ -42,7 +42,7 @@ impl AppCoordinator {
+     pub(crate) fn end_requests_on_newly_excluded_sites(&self, update: &Update) {
+         let book = &mut self.bridge.lock().translate;
+         book.waiting.retain(|tab, asked| {
+-            if update.revision <= asked.revision {
++            if update.revision == 0 && asked.revision > 0 {
+                 return true;
+             }
+             let excluded = excluded(&update.state, tab);

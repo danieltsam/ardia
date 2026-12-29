@@ -697,6 +697,13 @@ fn before_settings_changes_arrive(
         .unwrap();
 }
 
+fn the_languages_arrive(app: &Arc<AppCoordinator>, model: &Model) {
+    model.downloading.store(false, Ordering::SeqCst);
+    let later = Instant::now() + LANGUAGE_CHECK_GAP * 2;
+    app.set_clock(move || later);
+    app.poll_parked();
+}
+
 #[test]
 fn an_exclusion_that_has_not_arrived_yet_already_stops_the_wait() {
     let h = Harness::new(false);
@@ -705,15 +712,42 @@ fn an_exclusion_that_has_not_arrived_yet_already_stops_the_wait() {
     let (tab, model) = (waiting.tab.clone(), Arc::clone(&h.model));
     before_settings_changes_arrive(&h, move |app| {
         excludes(app, &tab, true);
-        model.downloading.store(false, Ordering::SeqCst);
-        let later = Instant::now() + LANGUAGE_CHECK_GAP * 2;
-        app.set_clock(move || later);
-        app.poll_parked();
+        the_languages_arrive(app, &model);
     });
     h.pump();
     pass(2 * GAP);
     pass(GAP);
     waiting.untouched("the site was excluded before the languages were there");
+}
+
+#[test]
+fn a_wait_that_resumes_is_still_the_request_from_before_the_exclusion() {
+    let h = Harness::new(false);
+    let _pass = h.hold_clock();
+    let waiting = waiting_for_languages(&h);
+    let (tab, model) = (waiting.tab.clone(), Arc::clone(&h.model));
+    let asking = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&asking);
+    before_settings_changes_arrive(&h, move |app| {
+        excludes(app, &tab, true);
+        excludes(app, &tab, false);
+        model.holds_answers.store(true, Ordering::SeqCst);
+        the_languages_arrive(app, &model);
+        seen.lock().push(waits::release_all(&model));
+        app.poll_parked();
+        seen.lock().push(model.held.lock().len());
+    });
+    assert_eq!(
+        *asking.lock(),
+        [1, 1],
+        "first the wait asks the Mac, then the translation"
+    );
+    h.pump();
+    while waits::release_all(&h.model) > 0 {
+        h.pump();
+    }
+    assert!(!h.app.translate_view(&waiting.tab).translated);
+    assert!(h.page.lock().applied.is_empty());
 }
 
 #[test]
