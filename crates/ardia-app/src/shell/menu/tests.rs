@@ -25,7 +25,7 @@ fn a_paused_pager_only_holds_the_menu_while_its_window_is_on_screen(cx: &mut gpu
     let _threads = crate::test_fixtures::AppThreads::may_wake_windows(cx);
     use crate::host_window::fake::{DesktopProfile, FakeHostWindowBridge, FakeWindowEntry};
     use ardia_platform::{LogicalRect, WindowStateFlag};
-    use ardia_ui::sidebar::pager::with_pager;
+    use ardia_ui::sidebar::{motion_clock, pager::with_pager};
 
     let _scope = crate::control_scope::ControlScope::isolated();
     let world = crate::tab_lifecycle::tests::World::new(0);
@@ -36,13 +36,10 @@ fn a_paused_pager_only_holds_the_menu_while_its_window_is_on_screen(cx: &mut gpu
     let _bridge = crate::host_window::install_test_bridge(bridge.clone());
     let mut entry = FakeWindowEntry::visible(1, LogicalRect::new(0.0, 0.0, 800.0, 600.0));
     let key = shell.menu_sync_key(0, &state);
+    motion_clock::step_by_hand();
+    let work = ardia_state::ProfileId::new("work");
     with_pager(window.as_str(), |pager| {
-        pager.page_to(
-            &ardia_state::ProfileId::new("work"),
-            1,
-            std::time::Instant::now(),
-            true,
-        );
+        pager.page_to(&work, 1, motion_clock::now(), true);
     });
     for visible in [false, true] {
         for minimized in [false, true] {
@@ -80,6 +77,32 @@ fn a_paused_pager_only_holds_the_menu_while_its_window_is_on_screen(cx: &mut gpu
         assert!(shell.menu_sync_deferred());
     }
     assert_eq!(bridge.shown_checks(), before + 1);
+    entry.geometry.flags = entry
+        .geometry
+        .flags
+        .with(WindowStateFlag::ShownOnScreen, false);
+    bridge.set_window(window.clone(), entry);
+    assert!(!cx.update(|cx| shell.menu_waits_for_pager(&key, &state, cx)));
+    with_pager(window.as_str(), |pager| {
+        pager.sync(&work, Some(1), motion_clock::now());
+    });
+    assert!(cx.update(|cx| shell.menu_waits_for_pager(&key, &state, cx)));
+    motion_clock::advance(super::PAGER_RECHECK);
+    assert!(!cx.update(|cx| shell.menu_waits_for_pager(&key, &state, cx)));
+    with_pager(window.as_str(), |pager| {
+        for _ in 0..60 {
+            motion_clock::advance(std::time::Duration::from_millis(16));
+            pager.sync(&work, Some(1), motion_clock::now());
+            if !pager.animating() {
+                break;
+            }
+        }
+        assert!(!pager.moving());
+    });
+    assert!(cx.update(|cx| shell.menu_waits_for_pager(&key, &state, cx)));
+    motion_clock::advance(super::PAGER_RECHECK);
+    assert!(!cx.update(|cx| shell.menu_waits_for_pager(&key, &state, cx)));
+    motion_clock::run_freely();
     with_pager(window.as_str(), |pager| *pager = Default::default());
 }
 
