@@ -1,0 +1,15 @@
+diff --git a/crates/ardia-app/src/control_apply.rs b/crates/ardia-app/src/control_apply.rs
+index b8961cffcad..76324f0b845 100644
+--- a/crates/ardia-app/src/control_apply.rs
++++ b/crates/ardia-app/src/control_apply.rs
+@@ -1197,8 +1197,8 @@ impl<'a> Runner<'a> {
+                 .filter(|t| t.profile_id != to.profile)
+             {
+                 if stays_pinned && tab.pin.is_none() && state.in_pinned_container(id.as_str()) {
+-                    self.act(Action::PinTabs {
+-                        tabs: vec![id.clone()],
++                    self.act(Action::SetPin {
++                        tab: id.clone(),
+                         pin: Some(TabPin::Row),
+                     });
+                 }

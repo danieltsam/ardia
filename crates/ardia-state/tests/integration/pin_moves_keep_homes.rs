@@ -24,6 +24,7 @@ enum To {
 #[derive(Clone, Copy, Debug)]
 enum Way {
     DropIntoGroup,
+    MoveIntoFolder,
     AddToGroup,
     DropInProfile { elsewhere: bool },
     DropIntoSplit,
@@ -93,6 +94,7 @@ fn a_pin_moved_into_a_folder_keeps_its_own_address_whatever_page_it_shows() {
         for to in [To::Folder, To::NestedFolder] {
             for way in [
                 Way::DropIntoGroup,
+                Way::MoveIntoFolder,
                 Way::AddToGroup,
                 Way::DropInProfile { elsewhere: false },
                 Way::DropInProfile { elsewhere: true },
@@ -128,6 +130,11 @@ fn a_pin_moved_into_a_folder_keeps_its_own_address_whatever_page_it_shows() {
                     Way::DropIntoGroup => Action::DropIntoGroup {
                         group: group.clone(),
                         tabs,
+                    },
+                    Way::MoveIntoFolder => Action::MoveIntoFolder {
+                        tab: page,
+                        group: group.clone(),
+                        before: Some(beside),
                     },
                     Way::AddToGroup => Action::AddToGroup {
                         group: group.clone(),

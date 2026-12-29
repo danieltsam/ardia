@@ -1183,26 +1183,36 @@ impl<'a> Runner<'a> {
         })
     }
 
-    fn is_pinned_group(&self, group: Option<&GroupId>) -> bool {
-        group.is_some_and(|g| self.s().group(g.as_str()).is_some_and(|g| g.pinned))
+    fn pinned_homes(&self, ids: &[TabId]) -> Vec<(TabId, String)> {
+        let state = self.s();
+        ids.iter()
+            .filter(|id| state.in_pinned_container(id.as_str()))
+            .filter_map(|id| Some((id.clone(), state.tab(id.as_str())?.pinned_url.clone()?)))
+            .collect()
     }
 
-    fn moved_into(&self, ids: &[TabId], to: &Space, stays_pinned: bool) -> Vec<TabId> {
+    fn keep_homes(&self, homes: Vec<(TabId, String)>) {
+        for (tab, url) in homes {
+            let state = self.s();
+            if state.in_pinned_container(tab.as_str())
+                && state
+                    .tab(tab.as_str())
+                    .is_some_and(|t| t.pinned_url.as_ref() != Some(&url))
+            {
+                self.act(Action::KeepPinnedUrl { tab, url });
+            }
+        }
+    }
+
+    fn moved_into(&self, ids: &[TabId], to: &Space) -> Vec<TabId> {
         let mut out = Vec::with_capacity(ids.len());
         for id in ids {
             let state = self.s();
             let mut id = id.clone();
-            if let Some(tab) = state
+            if state
                 .tab(id.as_str())
-                .filter(|t| t.profile_id != to.profile)
-            {
-                if stays_pinned && tab.pin.is_none() && state.in_pinned_container(id.as_str()) {
-                    self.act(Action::PinTabs {
-                        tabs: vec![id.clone()],
-                        pin: Some(TabPin::Row),
-                    });
-                }
-                if let Some(moved) = self
+                .is_some_and(|t| t.profile_id != to.profile)
+                && let Some(moved) = self
                     .act(Action::MoveTabsToProfile {
                         tabs: vec![id.clone()],
                         profile: to.profile.clone(),
@@ -1210,9 +1220,8 @@ impl<'a> Runner<'a> {
                         background: true,
                     })
                     .and_then(|o| o.tab)
-                {
-                    id = moved;
-                }
+            {
+                id = moved;
             }
             out.push(id);
         }
@@ -1258,8 +1267,7 @@ impl<'a> Runner<'a> {
                 });
             }
         } else {
-            let joins = p.group.as_ref().and_then(Option::as_ref);
-            if t.pin.is_some() && joins.is_none() {
+            if t.pin.is_some() {
                 self.act(Action::PinTabs {
                     tabs: vec![id.clone()],
                     pin: None,
@@ -1270,7 +1278,7 @@ impl<'a> Runner<'a> {
                     if groups::innermost_group_of(&self.s().groups, id.as_str()).as_ref()
                         != Some(group)
                     {
-                        self.act(Action::DropIntoGroup {
+                        self.act(Action::AddToGroup {
                             group: group.clone(),
                             tabs: vec![id.clone()],
                         });
@@ -1576,10 +1584,8 @@ impl<'a> Runner<'a> {
             _ => Vec::new(),
         };
         self.guard_emptied(&leaving, &staying)?;
-        let stays_pinned = placement.as_ref().is_some_and(|p| {
-            p.pinned || self.is_pinned_group(p.group.as_ref().and_then(Option::as_ref))
-        });
-        let ids = self.moved_into(&ids, &to, stays_pinned);
+        let homes = self.pinned_homes(&panes);
+        let ids = self.moved_into(&ids, &to);
         if let Some(placement) = &placement {
             if placement.pinned || placement.group == Some(None) {
                 self.move_top_level(&ids, &to, placement);
@@ -1587,6 +1593,7 @@ impl<'a> Runner<'a> {
                 self.place_each(&ids, placement);
             }
         }
+        self.keep_homes(homes);
         let changed = Changed {
             tabs: panes.iter().map(|t| t.to_string()).collect(),
             groups: Vec::new(),
@@ -1796,8 +1803,8 @@ impl<'a> Runner<'a> {
             if given.is_empty() && created.is_empty() {
                 self.open_tabs(&[String::new()], &to, None, &mut created)?;
             }
-            let stays_pinned = pinned || self.is_pinned_group(parent_id.as_ref());
-            let moved = self.moved_into(&given, &to, stays_pinned);
+            let homes = self.pinned_homes(&given);
+            let moved = self.moved_into(&given, &to);
             let ids: Vec<TabId> = moved.iter().chain(created.iter()).cloned().collect();
             let before = before.clone().or_else(|| {
                 (parent_id.is_none() && given.is_empty())
@@ -1819,17 +1826,7 @@ impl<'a> Runner<'a> {
                     before,
                 }
             };
-            let as_row = Placement {
-                pinned: true,
-                row: Some(true),
-                group: None,
-                before: placement.before.clone(),
-            };
-            for id in &ids {
-                let keeps_home =
-                    pinned && parent_id.is_none() && self.s().in_pinned_container(id.as_str());
-                self.place_tab(id, if keeps_home { &as_row } else { &placement });
-            }
+            self.place_each(&ids, &placement);
             let name = op.text("name").unwrap_or_default().to_owned();
             let id = self
                 .act(Action::GroupTabs {
@@ -1861,6 +1858,7 @@ impl<'a> Runner<'a> {
                     parent: Some(parent.clone()),
                 });
             }
+            self.keep_homes(homes);
             self.expect_group(
                 &id,
                 &Expect {
