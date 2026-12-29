@@ -1636,6 +1636,8 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn liquid_glass_available(&self) -> bool {
         false
     }
+    #[doc(hidden)]
+    fn prepare_liquid_glass(&self, _size: Size<Pixels>, _corner_radius: Pixels) {}
     fn composites_liquid_glass(&self) -> bool {
         false
     }
