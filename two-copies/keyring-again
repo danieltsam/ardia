@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec dbus-run-session -- bash -c '
+  set -euo pipefail
+  printf %s throwaway-test-login | gnome-keyring-daemon --unlock --components=secrets >/dev/null || exit 70
+  exec "$@"
+' keyring-again "$@"
