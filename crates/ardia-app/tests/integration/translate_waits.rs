@@ -30,6 +30,15 @@ pub fn held_if_asked(model: &Model, target: Option<&str>) -> Option<oneshot::Rec
     Some(released)
 }
 
+pub fn release_all(model: &Model) -> usize {
+    let held = std::mem::take(&mut *model.held.lock());
+    let released = held.len();
+    for one in held {
+        let _ = one.release.send(());
+    }
+    released
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
     Ask,
