@@ -1,0 +1,14 @@
+import subprocess, sys
+B = "crates/ardia-sync/src/adapters/pinned/"
+C = [('each computer makes its own key', 'apply.rs', 'let shared = shares_tabs.then(||', 'let shared = (shares_tabs && false).then(||'), ("the page isn't in the key", 'shared_key.rs', 'key_of(tab.pin_key(), &tab.url, n)', 'key_of(tab.pin_key(), "", n)'), ('a key that is held is taken again', 'shared_key.rs', 'keys.find(|key| !self.held.contains(key))', 'keys.find(|key| !self.held.contains(key) || true)'), ('copies in two windows are parted', 'apply.rs', 'unwrap_or_else(|| own.clone())', 'unwrap_or_else(|| own.clone() + id.as_str())'), ('shared tabs are left out', 'apply.rs', '!shares_tabs || (left.may_be(t) && !left.is_untouched(t))', '!shares_tabs'), ('a tab on another page is taken', 'apply.rs', 'can_be_own(t) && ids.shows_another_page(t.pin_key(), &t.url)', 'can_be_own(t) && ids.shows_another_page(t.pin_key(), &t.url) && false'), ('every shared tab counts as left over', 'apply.rs', 'left.may_be(t) && !left.is_untouched(t)', '!left.is_untouched(t)'), ('a sleeping tab nobody used counts as moved on', 'apply.rs', 'left.may_be(t) && !left.is_untouched(t)', 'left.may_be(t)'), ('an awake tab is taken too', 'removed_pins.rs', 'tab.page.is_asleep() && page.is_some_and(', 'page.is_some_and('), ('a sleeping tab on another page is taken', 'removed_pins.rs', 'page.is_some_and(|page| same_address(&page, &tab.url))', 'page.is_some_and(|page| same_address(&page, &tab.url) || true)'), ("a removal that arrives isn't noted", 'mod.rs', 'removed_pins::note_removals_that_arrived(&self.cx, &self.profile, &before, &after);', ''), ("a removal by hand isn't noted", 'removed_pins.rs', '        left.pages.extend(removed_here);\n', '        let _ = removed_here;\n'), ("the empty record isn't looked at", 'removed_pins.rs', '            left.pages.entry((*key).to_owned()).or_default();\n', '            let _ = key;\n'), ('the key is made of the exact address', 'shared_key.rs', 'format!("{is_app}\\u{1}{path}\\u{1}{query}\\u{1}{fragment}")', 'format!("{is_app}{path}{query}{fragment}{url}")')]
+bad = [n for n, f, a, b in C if open(B + f).read().count(a) != 1]
+if bad or "--list" in sys.argv:
+    print(bad or f"{len(C)} patterns match"); sys.exit(bool(bad))
+for n, f, a, b in C:
+    s = open(B + f).read(); open(B + f, "w").write(s.replace(a, b))
+    r = subprocess.run(["cargo", "test", "-p", "ardia-sync", "--lib", "--", "adapters::pinned"], capture_output=True, text=True); open(B + f, "w").write(s)
+    hit = [x.split()[1].split("::")[-1] for x in r.stdout.splitlines() if x.startswith("test ") and x.endswith("FAILED")]
+    print(("CAUGHT  " if hit else "MISSED  " if "running " in r.stdout else "NOBUILD ") + n, hit[:3], flush=True)
+    if not hit:
+        bad.append(n); print("\n".join(x for x in r.stderr.splitlines() if x.startswith("error"))[:300])
+sys.exit(bool(bad))

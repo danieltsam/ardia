@@ -1,0 +1,5 @@
+modified crates/ardia-state/src/store.rs
+modified crates/ardia-sync-merge/src/lib.rs
+modified crates/ardia-sync/src/adapters/pinned/homes.rs
+modified crates/ardia-sync/src/adapters/pinned/removed_pins.rs
+modified crates/ardia-sync/src/moved_pin_tests.rs
